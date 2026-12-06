@@ -1,4 +1,7 @@
 // Health log app. Loaded by index.html; the page's Content-Security-Policy allows only this file as script.
+// On every change: bump APP_VERSION (and CACHE in sw.js to match) and set APP_DATE to the release date.
+const APP_VERSION = 'v4';
+const APP_DATE = '6 Dec 2026';
 const KEY = 'healthlog.v1';
 const FIELDS = ['fast','alc','kg','fat','sbp','dbp','pos','plank','dist','s','odd'];
 
@@ -118,6 +121,7 @@ function loadForm(d){
   ['fat','sbp','dbp'].forEach(k => $('f-'+k).value = has(r[k]) ? r[k] : '');
   $('f-pos').value = r.pos || '';
   $('moreBox').open = has(r.fat) || has(r.sbp) || !!r.s;
+  $('occSummary').textContent = [r.s ? 'Y/P' : '', has(r.sbp) ? `BP ${r.sbp}/${r.dbp}` : '', has(r.fat) ? `${r.fat}% fat` : ''].filter(Boolean).join(' · ');
   const isToday = d === today(), logged = db[d] && Object.keys(db[d]).some(k => k !== 'd' && k !== 'odd');
   $('dLabel').textContent = dayLabel(d);
   $('dNext').disabled = isToday; $('dToday').hidden = isToday;
@@ -452,4 +456,5 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => curr
 new MutationObserver(() => current==='summary' && renderSummary()).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
 renderLog();
 connect();
+$('ver').textContent = `Health log ${APP_VERSION} · ${APP_DATE}`;
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

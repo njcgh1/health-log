@@ -23,8 +23,9 @@ real data, no note texts, no column names from older apps.
 
 ## Working on it
 
-- Propose before implementing; wait for the owner's OK. Bump the version in `sw.js` (`CACHE = 'health-log-vN'`)
-  on every change to the app so phones pick it up.
+- Propose before implementing; wait for the owner's OK. On every change to the app, bump `APP_VERSION` and set
+  `APP_DATE` at the top of `app.js` (shown at the foot of the app), and bump `CACHE` in `sw.js` to the same
+  version so phones pick it up. The tests check the two versions match.
 - Android is the target platform. Give Android steps by default.
 - No personal details (names, household, what particular records mean) in this repo either: it may be public.
   Owner-specific context belongs in the owner's private project notes, not here.

@@ -55,6 +55,16 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
   console.log('Health log app test (fake 2001 data)');
   await page.goto(url);
   check(await page.isVisible('#importBox'), 'empty app asks for a history file');
+  const ver = await page.textContent('#ver');
+  const swCache = (fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').match(/CACHE = 'health-log-(v\d+)'/) || [])[1];
+  check(/^Health log v\d+ · \d{1,2} [A-Z][a-z]{2} \d{4}$/.test(ver), `version and date shown (${ver})`);
+  check(ver.includes(' ' + swCache + ' '), 'app version matches the offline cache version in sw.js');
+  check(!(await page.evaluate(() => document.querySelector('#moreBox').open)), 'Occasional card starts closed on an empty day');
+  await page.click('#moreBox summary');
+  check(await page.isVisible('#f-sbp'), 'Occasional card opens with a tap');
+  const tall = await page.evaluate(() => document.querySelector('#moreBox summary').getBoundingClientRect().height);
+  check(tall >= 56, `Occasional header is a large tap target (${Math.round(tall)}px)`);
+  await page.click('#moreBox summary');
   await shot('1-empty');
 
   const fake = fakeHistory();
