@@ -1,0 +1,22 @@
+# Ignore everything by default; only the app's own files are tracked.
+# tools/check_no_data.py enforces the same list on every commit and push.
+*
+!.gitignore
+!.githooks/
+!.githooks/pre-commit
+!.github/
+!.github/workflows/
+!.github/workflows/check.yml
+!tools/
+!tools/check_no_data.py
+!tests/
+!tests/app.test.js
+!icons/
+!icons/icon.svg
+!icons/icon-192.png
+!icons/icon-512.png
+!README.md
+!CLAUDE.md
+!index.html
+!sw.js
+!manifest.webmanifest

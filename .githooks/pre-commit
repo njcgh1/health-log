@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks any commit that could contain personal health data. See tools/check_no_data.py.
+# Enabled per clone with:  git config core.hooksPath .githooks
+exec python3 tools/check_no_data.py --staged
