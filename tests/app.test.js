@@ -73,7 +73,7 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
   await page.click('#rangeChips button[data-r="0"]');
   check(await page.locator('#c-kg svg').count() === 1, 'summary draws the weight chart');
   check((await page.textContent('#yp-years')).includes('2001'), 'Y/P yearly table');
-  check((await page.textContent('#bp-trend')).includes('Average'), 'blood pressure numbers');
+  check((await page.textContent('#bp-trend')).includes('Average'), 'BP numbers');
   await shot('3-summary');
 
   await page.click('nav button[data-tab=odd]');

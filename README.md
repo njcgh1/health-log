@@ -1,7 +1,7 @@
 # Health log
 
 A small offline web app for logging daily health measures and seeing summaries: hours fasted, A units,
-weight, blood pressure, body fat, Y/P and odd days. Built to be installed on an Android phone's home screen.
+weight, BP, body fat, Y/P and odd days. Built to be installed on an Android phone's home screen.
 
 ## Privacy: this repo holds code only
 
