@@ -25,8 +25,13 @@ It then works with no connection. When online it picks up new versions automatic
 ## Backups
 
 The data lives only in Chrome's storage for this app. Clearing Chrome's site data, or uninstalling Chrome,
-removes it. Use **History → Export backup** regularly. The file goes to **Downloads**; keep a copy somewhere
-safe. **Restore backup** loads one back.
+removes it. Back up regularly from the **History** tab:
+
+- **Back up to…** opens Android's share options, so you choose where it goes: Google Drive, Files, Gmail and so
+  on. Chrome won't share `.json` files, so this backup is a `.txt` file with the same contents.
+- **Save backup to Downloads** saves a `.json` file straight to Downloads.
+
+Keep backups somewhere private. **Restore backup** loads either kind (`.json` or `.txt`).
 
 ## Development
 

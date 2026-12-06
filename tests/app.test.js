@@ -85,6 +85,31 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
   await dl.saveAs(tmp);
   const back = JSON.parse(fs.readFileSync(tmp, 'utf8')); fs.unlinkSync(tmp);
   check(back.length === fake.length + 1, 'backup export holds every day');
+  check(await page.isHidden('#shareJson'), '"Back up to…" hidden where there is no share sheet');
+
+  // Share sheet (Android): stand in for navigator.share, capture the file it is given
+  await page.addInitScript(() => {
+    window.__shared = [];
+    navigator.canShare = d => !!(d && d.files);
+    navigator.share = async d => { if (window.__cancel) throw new DOMException('cancelled', 'AbortError');
+      const f = d.files[0]; window.__shared.push({ name: f.name, type: f.type, text: await f.text() }); };
+  });
+  await page.reload();
+  await page.click('nav button[data-tab=history]');
+  check(await page.isVisible('#shareJson'), '"Back up to…" shown where the phone can share');
+  await page.click('#shareJson');
+  await page.waitForFunction(() => window.__shared.length === 1);
+  const shared = await page.evaluate(() => window.__shared[0]);
+  check(shared.name.endsWith('.txt') && shared.type === 'text/plain', 'shared backup is a .txt file (Chrome will not share .json)');
+  check(JSON.parse(shared.text).length === fake.length + 1, 'shared backup holds every day');
+  check((await page.textContent('#histStatus')).includes('app you chose'), 'backup time recorded after sharing');
+  await page.evaluate(() => { window.__cancel = true; document.querySelector('#histStatus').textContent = ''; });
+  await page.click('#shareJson'); await page.waitForTimeout(200);
+  check(await page.evaluate(() => window.__shared.length) === 1 && (await page.textContent('#histStatus')) === '', 'cancelling the share sheet does nothing');
+  await page.setInputFiles('#impJson', { name: shared.name, mimeType: 'text/plain', buffer: Buffer.from(shared.text) });
+  await page.click('#askYes');
+  await page.waitForFunction(() => document.querySelector('#histStatus').textContent.includes('Loaded'));
+  check((await page.textContent('#histStatus')).includes(String(fake.length + 1)), 'restores from the .txt backup');
 
   await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 5000 }).catch(() => {});
   if (!(await page.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller)))) { await page.reload(); await page.waitForTimeout(500); }

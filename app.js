@@ -402,12 +402,34 @@ function download(name, text, type){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-$('expJson').onclick = () => {
-  download(`health-backup-${today()}.json`, JSON.stringify(sorted()), 'application/json');
+const backupText = () => JSON.stringify(sorted());
+const csvText = () => ['date',...FIELDS].join(',') + '\n' + sorted().map(r => [r.d,...FIELDS.map(k => has(r[k]) ? `"${String(r[k]).replace(/"/g,'""')}"` : '')].join(',')).join('\n');
+function markBackedUp(msg){
   try{ localStorage.setItem(KEY + '.backup', String(Date.now())) }catch(e){}
-  $('histStatus').textContent = 'Backup saved to Downloads ✓'; syncNote();
+  $('histStatus').textContent = msg; syncNote();
+}
+// Android's share sheet lets the owner pick where a file goes: Google Drive, Files, Gmail... Chrome will not
+// share .json files, so a shared backup is a .txt file with the same contents (Restore accepts either).
+// The page itself still sends nothing: the chosen app receives the file from Android.
+function canShareFile(){
+  try{ return !!(navigator.canShare && navigator.canShare({files:[new File(['x'], 't.txt', {type:'text/plain'})]})) }catch(e){ return false }
+}
+async function shareFile(name, text, type){
+  const file = new File([text], name, {type});
+  try{ await navigator.share({files:[file], title:name}); return true }
+  catch(e){ if(e && e.name !== 'AbortError') $('histStatus').textContent = 'Could not open the share options: saved to Downloads instead.'; return e && e.name === 'AbortError' ? null : false }
+}
+$('shareJson').onclick = async () => {
+  const r = await shareFile(`health-backup-${today()}.txt`, backupText(), 'text/plain');
+  if(r === true) markBackedUp('Backup handed to the app you chose ✓');
+  else if(r === false){ download(`health-backup-${today()}.json`, backupText(), 'application/json'); markBackedUp('Backup saved to Downloads ✓') }
 };
-$('expCsv').onclick = () => download(`health-${today()}.csv`, ['date',...FIELDS].join(',') + '\n' + sorted().map(r => [r.d,...FIELDS.map(k => has(r[k]) ? `"${String(r[k]).replace(/"/g,'""')}"` : '')].join(',')).join('\n'), 'text/csv');
+$('expJson').onclick = () => { download(`health-backup-${today()}.json`, backupText(), 'application/json'); markBackedUp('Backup saved to Downloads ✓') };
+$('expCsv').onclick = async () => {
+  if(canShareFile()){ const r = await shareFile(`health-${today()}.csv`, csvText(), 'text/csv'); if(r !== false) return }
+  download(`health-${today()}.csv`, csvText(), 'text/csv');
+};
+if(!canShareFile()) $('shareJson').hidden = true;
 async function importFile(file, statusEl){
   if(!file) return;
   let rows; try{ rows = JSON.parse(await file.text()) }catch(e){ rows = null }

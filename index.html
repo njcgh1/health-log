@@ -169,7 +169,7 @@ td.n,th.n{text-align:right}
     <div class="banner" id="importBox" hidden>
       <b>No history loaded yet</b>
       Choose <code>health-history.json</code> to load your records from 2016 on. It stays on this phone only: nothing is sent anywhere.
-      <div><label class="btn ghost small" style="display:inline-flex;align-items:center;margin-top:10px">Choose file<input type="file" id="impFirst" accept=".json,application/json" hidden></label></div>
+      <div><label class="btn ghost small" style="display:inline-flex;align-items:center;margin-top:10px">Choose file<input type="file" id="impFirst" accept=".json,.txt,application/json,text/plain" hidden></label></div>
       <div class="status" id="impStatus" style="text-align:left"></div>
     </div>
     <div class="card">
@@ -249,8 +249,9 @@ td.n,th.n{text-align:right}
         <button class="btn ghost small" id="moreRows">Show more</button>
         <span style="flex:1"></span>
         <button class="btn ghost small" id="expCsv">Export CSV</button>
-        <button class="btn ghost small" id="expJson">Export backup</button>
-        <label class="btn ghost small" style="display:inline-flex;align-items:center">Restore backup<input type="file" id="impJson" accept=".json" hidden></label>
+        <button class="btn ghost small" id="shareJson">Back up to…</button>
+        <button class="btn ghost small" id="expJson">Save backup to Downloads</button>
+        <label class="btn ghost small" style="display:inline-flex;align-items:center">Restore backup<input type="file" id="impJson" accept=".json,.txt,application/json,text/plain" hidden></label>
       </div>
       <div class="status" id="histStatus"></div>
     </div>
