@@ -1,0 +1,101 @@
+// End-to-end check of the app in headless Chromium.
+//
+// DATA RULE: tests use FAKE records generated here, in memory, dated in 2001. Real data is never read,
+// copied or saved by this file, and nothing it produces is written inside the repo
+// (screenshots go to $SHOTS, which must be outside the repo, or nowhere).
+//
+// Run:  node tests/app.test.js          (needs Playwright; uses the system Chromium)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+
+const ROOT = path.resolve(__dirname, '..');
+const SHOTS = process.env.SHOTS ? path.resolve(process.env.SHOTS) : null;
+if (SHOTS && (SHOTS + path.sep).startsWith(ROOT + path.sep)) throw new Error('SHOTS must be outside the repo');
+
+/* ---------- fake data: one year in 2001, deterministic ---------- */
+function fakeHistory() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const out = [];
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(Date.UTC(2001, 0, 1 + i)).toISOString().slice(0, 10);
+    const r = { d, fast: 12 + Math.floor(rnd() * 6), alc: Math.floor(rnd() * 4) };
+    if (i % 4 === 0) r.kg = 70 + Math.round(rnd() * 6) / 2;
+    if (i % 30 === 0) { r.sbp = 115 + Math.floor(rnd() * 20); r.dbp = 70 + Math.floor(rnd() * 12); r.pos = i % 60 ? 'Lying' : 'Sitting'; }
+    if (rnd() < 0.1) r.s = 1;
+    if (i === 100) r.odd = 'fake note';
+    out.push(r);
+  }
+  return out;
+}
+
+/* ---------- tiny static server for the repo's own files ---------- */
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
+  const file = path.resolve(ROOT, rel);
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) failed++; };
+
+(async () => {
+  await new Promise(r => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  const shot = async name => SHOTS && page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true });
+
+  console.log('Health log app test (fake 2001 data)');
+  await page.goto(url);
+  check(await page.isVisible('#importBox'), 'empty app asks for a history file');
+  await shot('1-empty');
+
+  const fake = fakeHistory();
+  await page.setInputFiles('#impFirst', { name: 'fake-history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fake)) });
+  await page.waitForFunction(() => document.querySelector('#impStatus').textContent.includes('Loaded'));
+  check((await page.textContent('#impStatus')).includes(String(fake.length)), `imports ${fake.length} fake days`);
+
+  await page.fill('#f-alc', '3'); await page.click('#saveBtn');
+  check((await page.textContent('#saveStatus')).startsWith('Saved'), 'saves today');
+  await page.reload();
+  check(await page.inputValue('#f-alc') === '3', 'today survives a reload');
+  check(await page.isHidden('#importBox'), 'import prompt gone once data exists');
+  await shot('2-log');
+
+  await page.click('nav button[data-tab=summary]');
+  await page.click('#rangeChips button[data-r="0"]');
+  check(await page.locator('#c-kg svg').count() === 1, 'summary draws the weight chart');
+  check((await page.textContent('#yp-years')).includes('2001'), 'Y/P yearly table');
+  check((await page.textContent('#bp-trend')).includes('Average'), 'blood pressure numbers');
+  await shot('3-summary');
+
+  await page.click('nav button[data-tab=odd]');
+  check((await page.textContent('#oddList')).includes('fake note'), 'odd days list');
+
+  await page.click('nav button[data-tab=history]');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#expJson')]);
+  const tmp = path.join(os.tmpdir(), 'health-log-test-' + process.pid + '.json');
+  await dl.saveAs(tmp);
+  const back = JSON.parse(fs.readFileSync(tmp, 'utf8')); fs.unlinkSync(tmp);
+  check(back.length === fake.length + 1, 'backup export holds every day');
+
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 5000 }).catch(() => {});
+  if (!(await page.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller)))) { await page.reload(); await page.waitForTimeout(500); }
+  await ctx.setOffline(true);
+  await page.reload();
+  check(await page.isVisible('#tab-log'), 'opens with no connection');
+  check(await page.inputValue('#f-alc') === '3', 'data still there offline');
+  await ctx.setOffline(false);
+
+  check(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  await browser.close(); server.close();
+  console.log(failed ? `${failed} check(s) failed` : 'all checks passed');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
