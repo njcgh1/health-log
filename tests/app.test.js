@@ -95,6 +95,27 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
   await ctx.setOffline(false);
 
   check(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+
+  // Network block: the page must be unable to send anything anywhere (other site, or its own address)
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content', { timeout: 1000 }).catch(() => null);
+  check(!!csp && csp.includes("connect-src 'none'") && csp.includes("default-src 'none'"), 'network block present');
+  const leaked = [];
+  // a request counts as leaked if it completed, or failed for any reason other than the policy blocking it
+  ctx.on('requestfinished', r => { if (!r.url().startsWith(url)) leaked.push(r.url()); });
+  ctx.on('requestfailed', r => { if (!r.url().startsWith(url) && r.failure().errorText !== 'csp') leaked.push(r.url() + ' (' + r.failure().errorText + ')'); });
+  const tries = await page.evaluate(async () => {
+    const out = {};
+    for (const [k, u] of [['other site', 'https://example.com/x'], ['own address', location.origin + '/x']]) {
+      try { await fetch(u, { method: 'POST', body: 'test' }); out[k] = 'sent'; } catch (e) { out[k] = 'blocked'; }
+    }
+    try { navigator.sendBeacon('https://example.com/b', 'test'); } catch (e) {}   // judged below by what reaches the network
+    const img = await new Promise(r => { const i = new Image(); i.onload = () => r('sent'); i.onerror = () => r('blocked'); i.src = 'https://example.com/p.png?x=1'; });
+    out.image = img;
+    return out;
+  });
+  for (const [k, v] of Object.entries(tries)) check(v === 'blocked', `sending to ${k} is blocked`);
+  await page.waitForTimeout(800);
+  check(leaked.length === 0, 'no request left the page for another server' + (leaked.length ? ': ' + leaked.join(', ') : ''));
   await browser.close(); server.close();
   console.log(failed ? `${failed} check(s) failed` : 'all checks passed');
   process.exit(failed ? 1 : 0);

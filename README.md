@@ -10,6 +10,8 @@ weight, BP, body fat, Y/P and odd days. Built to be installed on an Android phon
 - `tools/check_no_data.py` runs before every commit (`.githooks/pre-commit`) and on every push (GitHub Actions).
   It refuses any file not on its allowed list, any full calendar date from 2010–2039, anything that looks like
   saved records, and words from a private marker list that is kept outside the repo.
+- The page cannot send data anywhere: its Content-Security-Policy blocks every network request and every
+  outside script, image or font. The tests try to send data out and check that nothing leaves.
 - Tests use fake records dated 2001, generated in memory (`tests/app.test.js`).
 
 ## Install on Android

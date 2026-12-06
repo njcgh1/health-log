@@ -1,7 +1,7 @@
 // Offline support. Caches the app's own files only; health data never passes through here
 // (it lives in the browser's localStorage on the phone).
-const CACHE = 'health-log-v1';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'health-log-v2';
+const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

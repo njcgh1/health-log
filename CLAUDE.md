@@ -1,6 +1,6 @@
 # Health log – instructions for Claude
 
-A personal health log: one-page offline web app (`index.html`, `sw.js`, `manifest.webmanifest`, `icons/`),
+A personal health log: one-page offline web app (`index.html`, `app.js`, `sw.js`, `manifest.webmanifest`, `icons/`),
 served by GitHub Pages and installed on the owner's Android phone.
 
 ## The data rule (most important)
@@ -17,6 +17,9 @@ real data, no note texts, no column names from older apps.
 - The private marker list lives at `~/.config/health-log/private-markers.txt` on the machine, never in the repo.
   If it is missing, ask the owner before committing anything that touches text content.
 - Before every push, list the files changed and the check's output for the owner.
+- **Network block:** `index.html` carries a Content-Security-Policy (`connect-src 'none'`, scripts only from
+  `app.js`, no outside hosts), so the page cannot send data anywhere. Never loosen it, add an outside host or
+  inline script, or load a library from a CDN; the tests check that nothing leaves the page.
 
 ## Working on it
 
