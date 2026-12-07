@@ -1,9 +1,12 @@
 // Health log app. Loaded by index.html; the page's Content-Security-Policy allows only this file as script.
 // On every change: bump APP_VERSION (and CACHE in sw.js to match) and set APP_DATE to the release date.
-const APP_VERSION = 'v4';
-const APP_DATE = '6 Dec 2026';
+const APP_VERSION = 'v5';
+const APP_DATE = '7 Dec 2026';
 const KEY = 'healthlog.v1';
-const FIELDS = ['fast','alc','kg','fat','sbp','dbp','pos','plank','dist','s','odd'];
+const FIELDS = ['fast','alc','kg','fat','sbp','dbp','pos','plank','dist','s','m','ms','f','fs','odd'];
+/* M and F: default-on daily toggles. A start date is stored on the phone as a marker on that day (ms / fs = 1);
+   from then on every day counts as on unless that day is switched off (m / f = 0). Nothing else is stored. */
+const RUNS = [{k:'m', start:'ms', label:'M'}, {k:'f', start:'fs', label:'F'}];
 
 /* ---------- storage: everything lives in this browser on this phone (localStorage). Nothing is sent anywhere. ---------- */
 let db = {};                 // date -> record, the working copy everything renders from
@@ -104,7 +107,7 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
   const base = el.value === '' ? (parseFloat(el.placeholder)||0) : parseFloat(el.value); el.value = Math.max(0, base + +n);
 });
 let formDirty = false;
-['f-fast','f-alc','f-kg','f-fat','f-sbp','f-dbp','f-pos','f-s'].forEach(id => $(id).addEventListener('input', () => formDirty = true));
+['f-fast','f-alc','f-kg','f-fat','f-sbp','f-dbp','f-pos','f-s','f-m','f-f'].forEach(id => $(id).addEventListener('input', () => formDirty = true));
 document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => formDirty = true));
 function loadForm(d){
   formDirty = false;
@@ -118,11 +121,14 @@ function loadForm(d){
   $('f-kg').value = has(r.kg) ? r.kg : '';
   $('f-kg').placeholder = lastKg ? 'last ' + lastKg.kg : 'optional';
   $('f-s').checked = !!r.s;
+  RUNS.forEach(it => { const st = startOf(it), shown = !!st && d >= st;
+    $('w-' + it.k).hidden = !shown; $('f-' + it.k).checked = shown && isOn(it, d, st) });
+  $('mfRow').hidden = RUNS.every(it => $('w-' + it.k).hidden);
   ['fat','sbp','dbp'].forEach(k => $('f-'+k).value = has(r[k]) ? r[k] : '');
   $('f-pos').value = r.pos || '';
   $('moreBox').open = has(r.fat) || has(r.sbp) || !!r.s;
   $('occSummary').textContent = [r.s ? 'Y/P' : '', has(r.sbp) ? `BP ${r.sbp}/${r.dbp}` : '', has(r.fat) ? `${r.fat}% fat` : ''].filter(Boolean).join(' · ');
-  const isToday = d === today(), logged = db[d] && Object.keys(db[d]).some(k => k !== 'd' && k !== 'odd');
+  const isToday = d === today(), logged = db[d] && Object.keys(db[d]).some(k => !['d','odd','ms','fs'].includes(k));
   $('dLabel').textContent = dayLabel(d);
   $('dNext').disabled = isToday; $('dToday').hidden = isToday;
   $('clearDay').hidden = !logged;
@@ -140,6 +146,7 @@ $('saveBtn').onclick = () => {
   set('fat', num('f-fat')); set('sbp', num('f-sbp')); set('dbp', num('f-dbp'));
   set('pos', $('f-pos').value || undefined);
   set('s', $('f-s').checked ? 1 : undefined);
+  RUNS.forEach(it => { if(!$('w-' + it.k).hidden) set(it.k, $('f-' + it.k).checked ? undefined : 0) });
   if(Object.keys(r).length === 1) delete db[d]; else db[d] = r;
   save(d); formDirty = false;
   loadForm(d);
@@ -177,6 +184,50 @@ function renderYpYears(all, t){
     prev = g.n;
   });
   $('yp-years').innerHTML = `<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Year</th><th class="n">Y/P</th><th class="n">vs previous year</th><th class="n">Average gap (days)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* M and F running durations */
+function startOf(it){ const r = sorted().find(x => x[it.start]); return r ? r.d : null }
+function isOn(it, d, st){ st = st || startOf(it); return !!st && d >= st && !(db[d] && db[d][it.k] === 0) }
+const spanDays = (a, b) => Math.round((D(b) - D(a))/864e5) + 1;
+function runsOf(it){
+  const st = startOf(it), t = today(); if(!st || st > t) return null;
+  const offs = sorted().filter(r => r.d >= st && r.d <= t && r[it.k] === 0).map(r => r.d);
+  const runs = []; let cur = st;
+  offs.forEach(o => { if(o > cur) runs.push({from:cur, to:addDays(o,-1)}); cur = addDays(o, 1) });
+  if(cur <= t) runs.push({from:cur, to:t});
+  runs.forEach(r => r.len = spanDays(r.from, r.to));
+  const last = runs[runs.length-1];
+  return {st, runs, offs, current: last && last.to === t ? last : null, longest: runs.reduce((a,r) => !a || r.len > a.len ? r : a, null)};
+}
+function setStart(it, d){
+  const touched = [];
+  sorted().forEach(r => { if(r[it.start]){ delete db[r.d][it.start]; touched.push(r.d); if(Object.keys(db[r.d]).length === 1) delete db[r.d] } });
+  if(d){ db[d] = Object.assign({}, db[d] || {d}, {[it.start]: 1}); touched.push(d) }
+  save(...touched); renderSummary();
+}
+function renderRuns(){
+  const el = $('runs'); el.innerHTML = '';
+  RUNS.forEach(it => {
+    const ru = runsOf(it), box = document.createElement('div'); box.className = 'run';
+    if(!ru){
+      box.innerHTML = `<h3>${it.label}</h3><div class="meta">Not started yet. Set the date it began; every day since then counts as on.</div>`;
+    } else {
+      const c = ru.current, lg = ru.longest;
+      box.innerHTML = `<h3>${it.label}</h3>
+        <div class="big">${c ? `${c.len}<small> days running</small>` : `Off<small> today</small>`}</div>
+        <div class="meta">${c ? 'since ' + fmtD(c.from) : ''}${lg && ru.runs.length > 1 ? ` · longest ${lg.len} days (${fmtD(lg.from)} – ${fmtD(lg.to)})` : ''} · ${ru.offs.length ? `${ru.offs.length} day${ru.offs.length===1?'':'s'} off` : 'no days off'} · started ${fmtD(ru.st)}</div>
+        <ol>${ru.runs.slice().reverse().map(r => `<li><span>${fmtD(r.from)} – ${r.to === today() ? 'today' : fmtD(r.to)}</span><b>${r.len} day${r.len===1?'':'s'}</b></li>`).join('')}</ol>`;
+    }
+    const ss = document.createElement('div'); ss.className = 'setstart';
+    ss.innerHTML = `<span>${ru ? 'Change start date' : 'Start date'}</span><input type="date" max="${today()}" value="${ru ? ru.st : ''}" aria-label="${it.label} start date"><button class="btn ghost small">Set</button>`;
+    ss.querySelector('button').onclick = async () => {
+      const v = ss.querySelector('input').value; if(!v) return;
+      if(ru && !(await ask(`Move the ${it.label} start date to ${fmtD(v)}? Days switched off are kept.`, 'Move'))) return;
+      setStart(it, v);
+    };
+    box.appendChild(ss); el.appendChild(box);
+  });
 }
 
 /* blood pressure in numbers: average per period + change, and a fitted trend per year */
@@ -249,7 +300,10 @@ function renderSummary(){
   h += tile('Weight', kgL ? `${kgL.kg}<small> kg</small>` : '—', kgL ? `${fmtShort(kgL.d)}` + (kgOld ? ` · ${kgL.kg-kgOld.kg>=0?'+':''}${r1(kgL.kg-kgOld.kg)} vs 3 months ago` : '') : '');
   h += tile('BP', bpL ? `${bpL.sbp}/${bpL.dbp}` : '—', bpL ? `${fmtShort(bpL.d)}${bpL.pos?' · '+bpL.pos.toLowerCase():''}` + (bp90.length>1 ? ` · 90-day avg ${Math.round(mean(bp90.map(r=>r.sbp)))}/${Math.round(mean(bp90.map(r=>r.dbp)))}` : '') : '');
   h += tile('Y/P', sinceYp === null ? '—' : `${sinceYp}<small> day${sinceYp===1?'':'s'} since</small>`, `${yThis.length} this year` + (gapsThis.length ? ` · average gap ${Math.round(mean(gapsThis))} days` : ''));
+  RUNS.forEach(it => { const ru = runsOf(it); if(!ru) return; const c = ru.current;
+    h += tile(it.label, c ? `${c.len}<small> day${c.len===1?'':'s'}</small>` : 'Off', c ? 'running since ' + fmtD(c.from) : 'off today'); });
   $('tiles').innerHTML = h;
+  renderRuns();
 
   // range filter
   const from = range ? addDays(t, -range) : all[0].d;
@@ -272,10 +326,8 @@ function renderSummary(){
     {name:'Diastolic', color:'--s2', pts:bpR.map(r=>({x:r.d,y:r.dbp,tip:bpTip(r)})), dots:true}], {fmtX:fmtMon, legend:true});
   renderBpTrend(bpR);
   line($('c-fat'), [{name:'Body fat %', color:'--s1', pts:rows.filter(r=>has(r.fat)).map(r=>({x:r.d,y:r.fat,tip:`${fmtD(r.d)}: <b>${r.fat}%</b>`})), dots:true}], {fmtX:fmtMon});
-  const qKey = s => s.slice(0,4) + '-' + String(Math.floor((+s.slice(5,7)-1)/3)*3+1).padStart(2,'0') + '-01';
-  const qLbl = k => 'Q' + ((+k.slice(5,7)-1)/3+1) + ' ' + k.slice(0,4);
-  const sq = groupBy(rows.map(r => ({d:r.d, s:r.s?1:0})), qKey, 's').map(g => ({x:g.x, y:g.sum, tip:`${qLbl(g.x)}: <b>${g.sum}</b>`}));
-  bar($('c-s'), sq, {from, days:91, color:'--s1', fmtX:fmtMon});
+  const sm = groupBy(rows.map(r => ({d:r.d, s:r.s?1:0})), monthKey, 's').map(g => ({x:g.x, y:g.sum, tip:`${fmtMon(g.x)}: <b>${g.sum}</b>`}));
+  bar($('c-s'), sm, {from, color:'--s1', fmtX:fmtMon});
   renderYpYears(all, t);
   const hist = (f,u) => groupBy(rows, monthKey, f).filter(g=>g.sum>0).map(g => ({x:g.x, y:r1(g.sum), tip:`${fmtMon(g.x)}: <b>${r1(g.sum)}${u}</b>`}));
   bar($('c-plank'), hist('plank',''), {from, color:'--s1', fmtX:fmtMon, empty:'No plank records in this period'});
@@ -398,7 +450,7 @@ $('moreRows').onclick = () => { histN += 120; renderHistory() };
 function renderHistory(){
   const b = lastBackup(); if(!$('histStatus').textContent) $('histStatus').textContent = b ? 'Last backup: ' + fmtD(iso(new Date(+b))) : 'No backup yet. Export one now and then.';
   const rows = sorted().reverse(); const v = (r,k) => has(r[k]) ? r[k] : '';
-  $('histBody').innerHTML = rows.slice(0, histN).map(r => `<tr data-d="${r.d}"><td>${fmtD(r.d)}</td><td class="n">${v(r,'fast')}</td><td class="n">${v(r,'alc')}</td><td class="n">${v(r,'kg')}</td><td class="n">${v(r,'fat')}</td><td class="n">${has(r.sbp)?r.sbp+'/'+r.dbp:''}</td><td>${r.s?'●':''}</td><td>${r.odd?esc(r.odd):''}</td></tr>`).join('');
+  $('histBody').innerHTML = rows.slice(0, histN).map(r => `<tr data-d="${r.d}"><td>${fmtD(r.d)}</td><td class="n">${v(r,'fast')}</td><td class="n">${v(r,'alc')}</td><td class="n">${v(r,'kg')}</td><td class="n">${v(r,'fat')}</td><td class="n">${has(r.sbp)?r.sbp+'/'+r.dbp:''}</td><td>${r.s?'●':''}</td>${RUNS.map(it => `<td>${r[it.k]===0?'off':isOn(it,r.d)?'●':''}</td>`).join('')}<td>${r.odd?esc(r.odd):''}</td></tr>`).join('');
   $('moreRows').hidden = histN >= rows.length;
   $('histBody').querySelectorAll('tr').forEach(tr => tr.onclick = () => { fDate.value = tr.dataset.d; show('log') });
 }

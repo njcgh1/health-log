@@ -86,6 +86,28 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
   check((await page.textContent('#bp-trend')).includes('Average'), 'BP numbers');
   await shot('3-summary');
 
+  // M and F: default-on toggles with a start date set in the app (fake 2001 dates)
+  check((await page.textContent('#runs')).includes('Not started'), 'M and F start out not started');
+  const mStart = page.locator('#runs .run').nth(0).locator('input[type=date]');
+  await mStart.fill('2001-03-01');
+  await page.locator('#runs .run').nth(0).locator('button').click();
+  await page.waitForFunction(() => document.querySelector('#runs .run').textContent.includes('started 1 Mar 2001'));
+  check((await page.locator('#runs .run').nth(1).textContent()).includes('Not started'), 'F still not started');
+  await page.click('nav button[data-tab=log]');
+  check(await page.isVisible('#w-m') && await page.isChecked('#f-m'), 'M on by default today');
+  check(await page.isHidden('#w-f'), 'F hidden until it has a start date');
+  await page.fill('#f-date', '2001-02-20'); await page.dispatchEvent('#f-date', 'change');
+  check(await page.isHidden('#mfRow'), 'no M toggle before its start date');
+  await page.fill('#f-date', '2001-06-10'); await page.dispatchEvent('#f-date', 'change');
+  check(await page.isChecked('#f-m'), 'M on for a past day by default');
+  await page.click('label[for=f-m]'); await page.click('#saveBtn');
+  await page.click('nav button[data-tab=summary]');
+  const mText = await page.locator('#runs .run').nth(0).textContent();
+  check(mText.includes('1 Mar 2001 – 9 Jun 2001') && mText.includes('101 days'), 'run before the day off: 101 days');
+  check(mText.includes('since 11 Jun 2001') && mText.includes('1 day off'), 'current run restarts after the day off');
+  check((await page.textContent('#tiles')).includes('running since 11 Jun 2001'), 'M running-duration figure at the top');
+  await page.click('#dToday').catch(() => {});
+
   await page.click('nav button[data-tab=odd]');
   check((await page.textContent('#oddList')).includes('fake note'), 'odd days list');
 

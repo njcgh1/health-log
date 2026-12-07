@@ -106,6 +106,17 @@ details.occ[open] .chev{transform:rotate(-135deg);margin-top:6px}
 details.occ[open] summary{border-bottom:1px solid var(--line)}
 .occ-body{padding:16px 16px 2px}
 .savebar{margin-bottom:14px}
+.run{border-top:1px solid var(--grid);padding:12px 0}
+.run:first-child{border-top:0;padding-top:4px}
+.run h3{margin:0 0 4px;font-size:15px}
+.run .big{font-size:24px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.run .big small{font-size:14px;font-weight:500;color:var(--text2)}
+.run .meta{font-size:13px;color:var(--text2);margin:2px 0 8px}
+.run ol{list-style:none;margin:0;padding:0;font-size:13px;font-variant-numeric:tabular-nums}
+.run li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--grid)}
+.run li b{font-weight:600}
+.run .setstart{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--text2)}
+.run .setstart input{width:auto;min-height:38px;padding:6px 10px}
 .ver{text-align:center;color:var(--text3);font-size:12px;padding:8px 0 4px}
 .btn{border:0;border-radius:10px;padding:12px 18px;min-height:44px;cursor:pointer;font-weight:600}
 .btn.primary{background:var(--accent);color:#fff;width:100%}
@@ -198,6 +209,10 @@ td.n,th.n{text-align:right}
       <div class="row">
         <div class="field"><label for="f-kg">Weight (kg)</label><input type="number" id="f-kg" inputmode="decimal" step="0.5" min="30" placeholder="optional"></div>
       </div>
+      <div class="row" id="mfRow">
+        <div class="field" id="w-m"><label class="toggle" for="f-m"><span>M</span><span class="switch"><input type="checkbox" id="f-m"><span></span></span></label></div>
+        <div class="field" id="w-f"><label class="toggle" for="f-f"><span>F</span><span class="switch"><input type="checkbox" id="f-f"><span></span></span></label></div>
+      </div>
     </div>
     <details class="card occ" id="moreBox">
       <summary><span class="occ-t">Occasional<small>Y/P, BP, body fat</small></span><span class="occ-s" id="occSummary"></span><span class="chev" aria-hidden="true"></span></summary>
@@ -227,13 +242,14 @@ td.n,th.n{text-align:right}
       <button data-r="90">3 months</button><button data-r="365" aria-pressed="true">1 year</button><button data-r="1095">3 years</button><button data-r="0">All</button>
     </div>
     <div class="tiles" id="tiles"></div>
+    <div class="card"><h2>M and F</h2><p class="note">Running durations. Every day from the start date counts as on unless switched off for that day.</p><div id="runs"></div></div>
     <div class="card"><h2>A per week</h2><p class="note">Weekly total. Dashed line = 14-unit guideline. Weeks with fewer than 5 days logged are left out.</p><div class="chart" id="c-alc"></div></div>
     <div class="card"><h2>A per logged day, by month</h2><p class="note">Average units on the days recorded. Before Aug 2022 only Jan–Jun 2016 was logged daily, so the gap from Jul 2016 is expected.</p><div class="chart" id="c-alcm"></div></div>
     <div class="card"><h2>Hours fasted</h2><p class="note">Weekly average. Dashed line = 16 hours.</p><div class="chart" id="c-fast"></div></div>
     <div class="card"><h2>Weight (kg)</h2><p class="note">Dots = readings, line = monthly average.</p><div class="chart" id="c-kg"></div></div>
     <div class="card"><h2>BP</h2><div class="chart" id="c-bp"></div><div id="bp-trend"></div></div>
     <div class="card"><h2>Body fat %</h2><div class="chart" id="c-fat"></div></div>
-    <div class="card"><h2>Y/P per quarter</h2><div class="chart" id="c-s"></div><div id="yp-years"></div></div>
+    <div class="card"><h2>Y/P per month</h2><div class="chart" id="c-s"></div><div id="yp-years"></div></div>
     <div class="card"><h2>Plank (history)</h2><p class="note">Monthly total. No longer recorded.</p><div class="chart" id="c-plank"></div></div>
     <div class="card"><h2>Distance (history)</h2><p class="note">Monthly total. No longer recorded.</p><div class="chart" id="c-dist"></div></div>
   </section>
@@ -257,7 +273,7 @@ td.n,th.n{text-align:right}
   <section id="tab-history" hidden>
     <div class="card">
       <div class="tablewrap"><table>
-        <thead><tr><th>Date</th><th class="n">Fasted</th><th class="n">A</th><th class="n">kg</th><th class="n">Fat%</th><th class="n">BP</th><th>Y/P</th><th>Odd</th></tr></thead>
+        <thead><tr><th>Date</th><th class="n">Fasted</th><th class="n">A</th><th class="n">kg</th><th class="n">Fat%</th><th class="n">BP</th><th>Y/P</th><th>M</th><th>F</th><th>Odd</th></tr></thead>
         <tbody id="histBody"></tbody></table></div>
       <div class="toolbar">
         <button class="btn ghost small" id="moreRows">Show more</button>
