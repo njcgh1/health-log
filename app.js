@@ -1,6 +1,6 @@
 // Health log app. Loaded by index.html; the page's Content-Security-Policy allows only this file as script.
 // On every change: bump APP_VERSION (and CACHE in sw.js to match) and set APP_DATE to the release date.
-const APP_VERSION = 'v5';
+const APP_VERSION = 'v6';
 const APP_DATE = '7 Dec 2026';
 const KEY = 'healthlog.v1';
 const FIELDS = ['fast','alc','kg','fat','sbp','dbp','pos','plank','dist','s','m','ms','f','fs','odd'];
@@ -190,6 +190,18 @@ function renderYpYears(all, t){
 function startOf(it){ const r = sorted().find(x => x[it.start]); return r ? r.d : null }
 function isOn(it, d, st){ st = st || startOf(it); return !!st && d >= st && !(db[d] && db[d][it.k] === 0) }
 const spanDays = (a, b) => Math.round((D(b) - D(a))/864e5) + 1;
+/* Calendar length of a run, both ends included: whole months first (a month from the 31st ends on the
+   last day of a shorter month), then the days left over. */
+function ymd(from, to){
+  const a = D(from), e = D(addDays(to, 1));
+  const plus = n => { const x = new Date(a.getFullYear(), a.getMonth() + n, 1, 12); x.setDate(Math.min(a.getDate(), new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x };
+  let months = (e.getFullYear() - a.getFullYear())*12 + (e.getMonth() - a.getMonth());
+  while(months > 0 && plus(months) > e) months--;
+  return {y: Math.floor(months/12), m: months % 12, d: Math.round((e - plus(months))/864e5)};
+}
+const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function ymdText(r){ const x = ymd(r.from, r.to); return [x.y && pl(x.y,'year'), x.m && pl(x.m,'month'), (x.d || (!x.y && !x.m)) && pl(x.d,'day')].filter(Boolean).join(', ') }
+function ymdBig(r){ const x = ymd(r.from, r.to); return [x.y && `${x.y}<small>y</small>`, x.m && `${x.m}<small>m</small>`, (x.d || (!x.y && !x.m)) && `${x.d}<small>d</small>`].filter(Boolean).join(' ') }
 function runsOf(it){
   const st = startOf(it), t = today(); if(!st || st > t) return null;
   const offs = sorted().filter(r => r.d >= st && r.d <= t && r[it.k] === 0).map(r => r.d);
@@ -215,9 +227,9 @@ function renderRuns(){
     } else {
       const c = ru.current, lg = ru.longest;
       box.innerHTML = `<h3>${it.label}</h3>
-        <div class="big">${c ? `${c.len}<small> days running</small>` : `Off<small> today</small>`}</div>
-        <div class="meta">${c ? 'since ' + fmtD(c.from) : ''}${lg && ru.runs.length > 1 ? ` · longest ${lg.len} days (${fmtD(lg.from)} – ${fmtD(lg.to)})` : ''} · ${ru.offs.length ? `${ru.offs.length} day${ru.offs.length===1?'':'s'} off` : 'no days off'} · started ${fmtD(ru.st)}</div>
-        <ol>${ru.runs.slice().reverse().map(r => `<li><span>${fmtD(r.from)} – ${r.to === today() ? 'today' : fmtD(r.to)}</span><b>${r.len} day${r.len===1?'':'s'}</b></li>`).join('')}</ol>`;
+        <div class="big">${c ? `${ymdBig(c)} <small>running</small>` : `Off<small> today</small>`}</div>
+        <div class="meta">${c ? 'since ' + fmtD(c.from) : ''}${lg && ru.runs.length > 1 ? ` · longest ${ymdText(lg)} (${fmtD(lg.from)} – ${fmtD(lg.to)})` : ''} · ${ru.offs.length ? `${ru.offs.length} day${ru.offs.length===1?'':'s'} off` : 'no days off'} · started ${fmtD(ru.st)}</div>
+        <ol>${ru.runs.slice().reverse().map(r => `<li><span>${fmtD(r.from)} – ${r.to === today() ? 'today' : fmtD(r.to)}</span><b>${ymdText(r)}</b></li>`).join('')}</ol>`;
     }
     const ss = document.createElement('div'); ss.className = 'setstart';
     ss.innerHTML = `<span>${ru ? 'Change start date' : 'Start date'}</span><input type="date" max="${today()}" value="${ru ? ru.st : ''}" aria-label="${it.label} start date"><button class="btn ghost small">Set</button>`;
@@ -301,7 +313,7 @@ function renderSummary(){
   h += tile('BP', bpL ? `${bpL.sbp}/${bpL.dbp}` : '—', bpL ? `${fmtShort(bpL.d)}${bpL.pos?' · '+bpL.pos.toLowerCase():''}` + (bp90.length>1 ? ` · 90-day avg ${Math.round(mean(bp90.map(r=>r.sbp)))}/${Math.round(mean(bp90.map(r=>r.dbp)))}` : '') : '');
   h += tile('Y/P', sinceYp === null ? '—' : `${sinceYp}<small> day${sinceYp===1?'':'s'} since</small>`, `${yThis.length} this year` + (gapsThis.length ? ` · average gap ${Math.round(mean(gapsThis))} days` : ''));
   RUNS.forEach(it => { const ru = runsOf(it); if(!ru) return; const c = ru.current;
-    h += tile(it.label, c ? `${c.len}<small> day${c.len===1?'':'s'}</small>` : 'Off', c ? 'running since ' + fmtD(c.from) : 'off today'); });
+    h += tile(it.label, c ? ymdBig(c) : 'Off', c ? 'running since ' + fmtD(c.from) : 'off today'); });
   $('tiles').innerHTML = h;
   renderRuns();
 

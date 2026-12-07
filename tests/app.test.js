@@ -103,7 +103,12 @@ const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); 
   await page.click('label[for=f-m]'); await page.click('#saveBtn');
   await page.click('nav button[data-tab=summary]');
   const mText = await page.locator('#runs .run').nth(0).textContent();
-  check(mText.includes('1 Mar 2001 – 9 Jun 2001') && mText.includes('101 days'), 'run before the day off: 101 days');
+  check(mText.includes('1 Mar 2001 – 9 Jun 2001') && mText.includes('3 months, 9 days'), 'run before the day off: 3 months, 9 days');
+  // calendar arithmetic, both ends included (fake dates; 2004 is a leap year)
+  const cases = await page.evaluate(() => [['2001-03-01','2001-03-01'], ['2001-03-01','2001-03-31'], ['2001-01-31','2001-02-28'],
+    ['2001-01-31','2001-03-01'], ['2003-03-01','2004-02-29'], ['2004-02-29','2005-02-27'], ['2001-09-01','2003-12-06']].map(([a,b]) => ymdText({from:a, to:b})));
+  const want = ['1 day', '1 month', '1 month, 1 day', '1 month, 2 days', '1 year', '1 year', '2 years, 3 months, 6 days'];   // a month from 31 Jan ends 28 Feb
+  check(JSON.stringify(cases) === JSON.stringify(want), 'years, months and days are calendar-correct' + (JSON.stringify(cases) === JSON.stringify(want) ? '' : ': ' + JSON.stringify(cases)));
   check(mText.includes('since 11 Jun 2001') && mText.includes('1 day off'), 'current run restarts after the day off');
   check((await page.textContent('#tiles')).includes('running since 11 Jun 2001'), 'M running-duration figure at the top');
   await page.click('#dToday').catch(() => {});
